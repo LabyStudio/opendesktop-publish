@@ -1,5 +1,5 @@
-name: opendesktop-publish
-description: Publish a new version to an opendesktop.org product (KDE Store, Pling, AppImageHub, gnome-look and the other opendesktop stores)
+name: Publish to KDE Store, Pling and AppImageHub
+description: Publish releases to the KDE Store, Pling and AppImageHub - files, file tags, changelog and version
 author: LabyStudio
 branding:
   icon: upload-cloud
@@ -16,19 +16,19 @@ inputs:
     description: Password of that account. Pass it from a secret.
     required: false
   version:
-    description: Sets the product's Version field (shown on the product page). Empty leaves it alone.
+    description: Sets the product's Version field (a leading v is dropped, so github.ref_name works). Empty leaves it alone.
     required: false
   files:
-    description: Files to upload, one path or glob per line (for example dist/*.AppImage).
+    description: "Files to upload, one path or glob per line, optionally followed by options for that line: dist/*.deb package-type=debian architecture=x86_64 description=\"...\". Lines starting with ! exclude files."
     required: false
   urls:
-    description: Download links to add instead of (or besides) uploads, one URL per line. This is the edit page's "add an URL here".
+    description: Download links to add, one URL per line (the edit page's "add an URL here"), with the same line options as files plus name=.
     required: false
   link-name:
     description: File name shown for the link, when urls has exactly one entry. Default is the last part of the URL.
     required: false
   file-version:
-    description: Version of the new files. Defaults to version.
+    description: Version of the new files. Defaults to version. Lines can set their own with version=.
     required: false
   file-description:
     description: Description of the new files (at most 140 characters).
@@ -49,7 +49,7 @@ inputs:
     description: Sets "OCS compatible" on the new files (whether apps such as Get New Stuff offer them). Empty leaves the site's default.
     required: false
   archive-previous:
-    description: "Which files that were on the product before this run to archive: none, all, same-name (same file name as a new file) or matching (archive-pattern)."
+    description: "Which of the files that were on the product before this run to archive: none, replaced (same name as a new file apart from version numbers), same-name, matching (archive-pattern) or all."
     required: false
     default: none
   archive-pattern:
@@ -59,6 +59,10 @@ inputs:
     description: "How to archive: delete (the edit page's delete; the site keeps the file archived with its download count) or ocs-incompatible (stays on the page, apps stop offering it)."
     required: false
     default: delete
+  skip-existing:
+    description: Don't upload a file again when the product already has one with the same name and size (or the same link). Makes reruns safe.
+    required: false
+    default: "true"
   changelog:
     description: Text of a changelog entry. An entry with the same title is updated instead of added.
     required: false
@@ -72,6 +76,10 @@ inputs:
     description: Signs in and reads the product, but changes nothing; prints what it would do. Without credentials it only checks the inputs.
     required: false
     default: "false"
+  summary:
+    description: Write a summary of the run to the job summary.
+    required: false
+    default: "true"
   base-url:
     description: The site to talk to. All opendesktop stores share www.opendesktop.org.
     required: false
@@ -84,7 +92,9 @@ outputs:
   product-url:
     description: URL of the product.
   file-ids:
-    description: JSON array of the ids of the files added.
+    description: JSON array of the ids of the files this run published (uploaded, linked or already there).
+  files:
+    description: 'JSON array of {"id", "name", "action"} for those files; action is uploaded, linked or kept.'
   archived-file-ids:
     description: JSON array of the ids of the files archived.
   previous-version:

@@ -1,11 +1,13 @@
-// Turns the action inputs into a validated config. Pure: no I/O except
-// reading a changelog file, so it is easy to test.
+// Turns the action inputs into a validated config. Pure apart from reading a
+// changelog file, so it is easy to test.
 
 import { readFileSync } from 'node:fs';
-import { TAG_INPUTS, preResolve, splitList } from './tags.js';
+import { TAG_INPUTS, preResolve } from './tags.js';
+import { parseEntries, mergeOptions, EntryError } from './entries.js';
 
-export const ARCHIVE_MODES = ['none', 'all', 'same-name', 'matching'];
+export const ARCHIVE_MODES = ['none', 'replaced', 'same-name', 'matching', 'all'];
 export const ARCHIVE_METHODS = ['delete', 'ocs-incompatible'];
+export const DEFAULT_USER_AGENT = 'opendesktop-publish-action/1 (+https://github.com/LabyStudio/opendesktop-publish)';
 
 export class ConfigError extends Error {
   constructor(message) { super(message); this.name = 'ConfigError'; }
@@ -27,10 +29,6 @@ export function parseProductId(value) {
   return m[1];
 }
 
-function lines(value) {
-  return String(value ?? '').split('\n').map((s) => s.trim()).filter((s) => s && !s.startsWith('#'));
-}
-
 /**
  * @param {(name: string) => string} input reads an input by its action.yml name
  */
@@ -47,39 +45,56 @@ export function readConfig(input) {
   let baseUrl = get('base-url').trim() || 'https://www.opendesktop.org';
   try { baseUrl = new URL(baseUrl).origin; } catch { throw new ConfigError(`base-url is not a URL: "${baseUrl}"`); }
 
-  const version = get('version').trim() || null;
-  const files = lines(get('files'));
-  const urls = lines(get('urls'));
-  for (const u of urls) {
-    let ok = false;
-    try { ok = ['http:', 'https:'].includes(new URL(u).protocol); } catch { /* not a URL */ }
-    if (!ok) throw new ConfigError(`urls: not an http(s) URL: "${u}"`);
-  }
-  const linkName = get('link-name').trim() || null;
-  if (linkName && urls.length !== 1) throw new ConfigError('link-name needs exactly one entry in urls');
+  const version = get('version').trim().replace(/^v(?=\d)/, '') || null;
 
-  const fileVersion = get('file-version').trim() || version;
   const fileDescription = get('file-description').trim() || null;
   if (fileDescription && fileDescription.length > 140) {
     throw new ConfigError(`file-description is ${fileDescription.length} characters; the site keeps at most 140`);
   }
   const ocsRaw = get('ocs-compatible').trim();
-  const ocsCompatible = ocsRaw === '' ? null : parseBool(ocsRaw, 'ocs-compatible');
-
   const tags = {};
   for (const kind of TAG_INPUTS) {
     const wanted = preResolve(kind, get(kind));
     if (wanted.length) tags[kind] = wanted;
   }
+  const defaults = {
+    version: get('file-version').trim() || version,
+    description: fileDescription,
+    ocsCompatible: ocsRaw === '' ? null : parseBool(ocsRaw, 'ocs-compatible'),
+    tags,
+  };
+
+  let files, urls;
+  try {
+    files = parseEntries(get('files'), 'files');
+    urls = parseEntries(get('urls'), 'urls');
+  } catch (e) {
+    if (e instanceof EntryError) throw new ConfigError(e.message);
+    throw e;
+  }
+  if (files.excludes.length && !files.entries.length) throw new ConfigError('files has only exclusions (!pattern) and nothing to upload');
+  const linkName = get('link-name').trim();
+  if (linkName) {
+    if (urls.entries.length !== 1) throw new ConfigError('link-name needs exactly one entry in urls (or use name= on each line)');
+    urls.entries[0].options.name ??= linkName;
+  }
+  const fileEntries = files.entries.map((e) => ({ pattern: e.target, ...mergeOptions(defaults, e.options) }));
+  const linkEntries = urls.entries.map((e) => ({ url: e.target, ...mergeOptions(defaults, e.options) }));
+  const hasNewFiles = fileEntries.length > 0 || linkEntries.length > 0;
 
   const archivePrevious = (get('archive-previous').trim() || 'none').toLowerCase();
-  if (archivePrevious === 'true') throw new ConfigError('archive-previous takes none, all, same-name or matching (not true)');
+  if (archivePrevious === 'true') throw new ConfigError(`archive-previous takes ${ARCHIVE_MODES.join(', ')} (not true)`);
   if (!ARCHIVE_MODES.includes(archivePrevious)) throw new ConfigError(`archive-previous must be one of ${ARCHIVE_MODES.join(', ')}, got "${archivePrevious}"`);
   const patternRaw = get('archive-pattern').trim();
   let archivePattern = null;
   if (archivePrevious === 'matching') {
     if (!patternRaw) throw new ConfigError('archive-previous: matching needs archive-pattern (a regular expression for file names)');
     try { archivePattern = new RegExp(patternRaw); } catch (e) { throw new ConfigError(`archive-pattern is not a valid regular expression: ${e.message}`); }
+  } else if (patternRaw) {
+    throw new ConfigError('archive-pattern is only used with archive-previous: matching');
+  }
+  if (!hasNewFiles && ['replaced', 'same-name'].includes(archivePrevious)) {
+    throw new ConfigError(`archive-previous: ${archivePrevious} needs files or urls`);
   }
   const archiveMethod = (get('archive-method').trim() || 'delete').toLowerCase();
   if (!ARCHIVE_METHODS.includes(archiveMethod)) throw new ConfigError(`archive-method must be one of ${ARCHIVE_METHODS.join(', ')}, got "${archiveMethod}"`);
@@ -94,26 +109,24 @@ export function readConfig(input) {
   const changelogTitle = get('changelog-title').trim() || version;
   if (changelogText && !changelogTitle) throw new ConfigError('changelog needs changelog-title or version');
 
-  const hasNewFiles = files.length > 0 || urls.length > 0;
-  if (!hasNewFiles && (Object.keys(tags).length || fileDescription || (get('file-version').trim()))) {
-    throw new ConfigError('file-version, file-description and the tag inputs apply to new files: set files or urls');
+  if (!hasNewFiles && (Object.keys(tags).length || fileDescription || get('file-version').trim() || ocsRaw)) {
+    throw new ConfigError('file-version, file-description, ocs-compatible and the tag inputs apply to new files: set files or urls');
   }
   if (!hasNewFiles && !version && !changelogText && archivePrevious === 'none') {
     throw new ConfigError('nothing to do: set version, files, urls, changelog or archive-previous');
   }
-  if (!hasNewFiles && archivePrevious === 'same-name') throw new ConfigError('archive-previous: same-name needs files or urls');
 
-  const userAgent = get('user-agent').trim() || 'opendesktop-publish-action/1 (+https://github.com/LabyStudio/opendesktop-publish)';
+  const userAgent = get('user-agent').trim() || DEFAULT_USER_AGENT;
   if (/mozilla|chrome|safari|curl\//i.test(userAgent)) {
-    throw new ConfigError('user-agent must name this tool honestly; browser and curl agents are challenged or blocked by the site');
+    throw new ConfigError('user-agent must name the tool; the site challenges browser agents and blocks curl\'s');
   }
 
   return {
-    productId, username, password, dryRun, baseUrl, userAgent,
-    version, files, urls, linkName, fileVersion, fileDescription, ocsCompatible, tags,
+    productId, username, password, dryRun, baseUrl, userAgent, version,
+    fileEntries, linkEntries, excludes: files.excludes,
+    skipExisting: parseBool(get('skip-existing'), 'skip-existing', true),
     archivePrevious, archivePattern, archiveMethod,
     changelogTitle: changelogText ? changelogTitle : null, changelogText,
+    summary: parseBool(get('summary'), 'summary', true),
   };
 }
-
-export { splitList };

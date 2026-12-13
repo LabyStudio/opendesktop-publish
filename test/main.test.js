@@ -21,7 +21,7 @@ function runMain(inputs) {
 test('dry run without credentials: offline check and outputs', () => {
   const p = runMain({ 'product-id': '2384175', 'dry-run': 'true', version: '1.0.2', files: '*.plasmoid' });
   assert.equal(p.status, 0, p.stdout + p.stderr);
-  assert.match(p.stdout, /would upload app\.plasmoid/);
+  assert.match(p.stdout, /file: app\.plasmoid/);
   assert.match(p.outputs, /product-url<<ghadelim_[^\n]+\nhttps:\/\/www\.opendesktop\.org\/p\/2384175\/\n/);
   assert.match(p.outputs, /file-ids<<ghadelim_[^\n]+\n\[\]\n/);
 });

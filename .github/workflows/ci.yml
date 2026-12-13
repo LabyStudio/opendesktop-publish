@@ -29,19 +29,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - run: mkdir -p dist && echo test > dist/demo-1.0.0-x86_64.AppImage
+      - run: |
+          mkdir -p dist
+          for f in demo-1.0.0-linux-x86_64.AppImage demo-1.0.0-linux-amd64.deb demo-1.0.0.AppImage.blockmap; do echo test > "dist/$f"; done
       - id: publish
         uses: ./
         with:
           product-id: https://www.appimagehub.com/p/1/
           dry-run: true
-          version: 1.0.0
-          files: dist/*.AppImage
-          package-type: appimage
-          architecture: x86_64
+          version: v1.0.0
           release-channel: stable
-          archive-previous: matching
-          archive-pattern: '\.AppImage$'
+          files: |
+            dist/*.AppImage  package-type=appimage architecture=x86_64
+            dist/*.deb       package-type=debian   architecture=x86_64 description="Debian and Ubuntu"
+            !dist/*.blockmap
+          archive-previous: replaced
           changelog: Test
       - run: test "${{ steps.publish.outputs.product-url }}" = "https://www.opendesktop.org/p/1/"
 

@@ -4,7 +4,7 @@
 import { appendFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { readConfig, ConfigError } from './config.js';
-import { publish } from './publish.js';
+import { publish, summaryMarkdown } from './publish.js';
 
 export function input(name) {
   return process.env[`INPUT_${name.replace(/ /g, '_').toUpperCase()}`] ?? '';
@@ -36,9 +36,11 @@ async function main() {
   try {
     const r = await publish(cfg);
     setOutput('product-url', r.productUrl);
-    setOutput('file-ids', JSON.stringify(r.fileIds));
-    setOutput('archived-file-ids', JSON.stringify(r.archivedFileIds));
+    setOutput('file-ids', JSON.stringify(r.files.map((f) => f.id)));
+    setOutput('files', JSON.stringify(r.files.map(({ id, name, action }) => ({ id, name, action }))));
+    setOutput('archived-file-ids', JSON.stringify(r.archived.map((f) => f.id)));
     setOutput('previous-version', r.previousVersion ?? '');
+    if (cfg.summary && process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summaryMarkdown(r));
   } catch (e) {
     // Messages never contain the password or cookies; stack traces stay out of the log.
     console.log(`::error title=opendesktop-publish::${esc(e.message)}`);

@@ -96,9 +96,9 @@ export function resolveTags(wantedByKind, groups) {
         const offered = groups.map((g) => `${g.name || g.legacyName}: ${g.tags.map((t) => `${t.name} (${t.id})`).join(', ')}`).join('; ');
         throw new Error(`${kind} "${w.wanted}" is not offered for this product's category. Offered: ${offered || 'no file tags at all'}`);
       }
-      const entry = byGroup.get(hit.g.id) ?? { groupId: hit.g.id, groupName: hit.g.name || hit.g.legacyName, multi: hit.g.multi, kinds: new Set(), tagIds: [] };
+      const entry = byGroup.get(hit.g.id) ?? { groupId: hit.g.id, groupName: hit.g.name || hit.g.legacyName, multi: hit.g.multi, kinds: new Set(), tagIds: [], tagNames: [] };
       entry.kinds.add(kind);
-      if (!entry.tagIds.includes(hit.t.id)) entry.tagIds.push(hit.t.id);
+      if (!entry.tagIds.includes(hit.t.id)) { entry.tagIds.push(hit.t.id); entry.tagNames.push(hit.t.name); }
       byGroup.set(hit.g.id, entry);
     }
   }
@@ -107,7 +107,7 @@ export function resolveTags(wantedByKind, groups) {
     if (!e.multi && e.tagIds.length > 1) {
       throw new Error(`${e.groupName} takes one value, got ${e.tagIds.length} (${e.tagIds.join(', ')})`);
     }
-    out.push({ groupId: e.groupId, groupName: e.groupName, multi: e.multi, kinds: [...e.kinds], tagIds: e.tagIds });
+    out.push({ groupId: e.groupId, groupName: e.groupName, multi: e.multi, kinds: [...e.kinds], tagIds: e.tagIds, tagNames: e.tagNames });
   }
   return out;
 }

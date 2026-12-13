@@ -1,6 +1,6 @@
 {
   "name": "opendesktop-publish",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "GitHub Action: publish a new version to an opendesktop.org product (KDE Store, Pling, AppImageHub)",
   "type": "module",

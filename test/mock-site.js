@@ -82,9 +82,9 @@ export function createSite(opts = {}) {
     version: '1.0.0',
     password: 'secret',
     files: [
-      { id: '11', name: 'demo-0.9.AppImage', active: '1', ocs_compatible: '1' },
-      { id: '12', name: 'demo-1.0.AppImage', active: '1', ocs_compatible: '1' },
-      { id: '13', name: 'notes.txt', active: '1', ocs_compatible: '1' },
+      { id: '11', name: 'demo-0.9.AppImage', size: '10', active: '1', ocs_compatible: '1' },
+      { id: '12', name: 'demo-1.0.AppImage', size: '10', active: '1', ocs_compatible: '1' },
+      { id: '13', name: 'notes.txt', size: '3', active: '1', ocs_compatible: '1' },
     ],
     updates: [{ project_update_id: '77', raw_title: '1.0.0', text: 'old' }],
     nextId: 100,
@@ -129,7 +129,7 @@ export function createSite(opts = {}) {
     if (u.pathname === '/file/link/') {
       if (!/^https?:\/\//.test(field('u'))) return json(false);
       const f = { id: String(state.nextId++), name: field('fn') || field('u').split('/').pop(), collection_id: '9001' };
-      state.files.push({ ...f, active: '1' });
+      state.files.push({ ...f, active: '1', size: '1', tags: `link##${encodeURIComponent(field('u'))}` });
       return json({ status: 'ok', file: f });
     }
     if (!p) return html('not found', 404);
@@ -150,7 +150,7 @@ export function createSite(opts = {}) {
       }
       case 'addpploadfile': {
         const id = field('id');
-        state.files.push({ id, name: field('name'), active: '1' });
+        state.files.push({ id, name: field('name'), size: field('size'), active: '1' });
         return json({ status: 'ok', file: { id, name: field('name'), collection_id: field('collection_id') } });
       }
       case 'updatepploadfile': {
@@ -180,7 +180,7 @@ export function createSite(opts = {}) {
       case 'updatefiletag': {
         const f = state.files.find((x) => x.id === field('file_id'));
         if (!f) return json({ status: 'error' });
-        f.tags = { ...(f.tags ?? {}), [field('tag_group_id')]: fields('tag_id[]').length ? fields('tag_id[]') : [field('tag_id')] };
+        f.fileTags = { ...(f.fileTags ?? {}), [field('tag_group_id')]: fields('tag_id[]').length ? fields('tag_id[]') : [field('tag_id')] };
         return json({ status: 'ok' });
       }
       case 'getupdatesajax':
