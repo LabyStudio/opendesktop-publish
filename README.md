@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/LabyStudio/opendesktop-publish/actions/workflows/ci.yml/badge.svg)](https://github.com/LabyStudio/opendesktop-publish/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/LabyStudio/opendesktop-publish)](https://github.com/LabyStudio/opendesktop-publish/releases)
+[![Marketplace](https://img.shields.io/badge/marketplace-opendesktop--publish-blue?logo=github)](https://github.com/marketplace/actions/publish-to-kde-store-pling-and-appimagehub)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 Publish your GitHub releases to the **[KDE Store](https://store.kde.org)**, **[Pling](https://www.pling.com)**,
