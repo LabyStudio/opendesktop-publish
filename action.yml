@@ -1,0 +1,95 @@
+name: opendesktop-publish
+description: Publish a new version to an opendesktop.org product (KDE Store, Pling, AppImageHub, gnome-look and the other opendesktop stores)
+author: LabyStudio
+branding:
+  icon: upload-cloud
+  color: blue
+
+inputs:
+  product-id:
+    description: The product's id (the number in https://store.kde.org/p/<id>/) or its URL.
+    required: true
+  username:
+    description: E-mail or username of the opendesktop.org account that owns the product. Pass it from a secret.
+    required: false
+  password:
+    description: Password of that account. Pass it from a secret.
+    required: false
+  version:
+    description: Sets the product's Version field (shown on the product page). Empty leaves it alone.
+    required: false
+  files:
+    description: Files to upload, one path or glob per line (for example dist/*.AppImage).
+    required: false
+  urls:
+    description: Download links to add instead of (or besides) uploads, one URL per line. This is the edit page's "add an URL here".
+    required: false
+  link-name:
+    description: File name shown for the link, when urls has exactly one entry. Default is the last part of the URL.
+    required: false
+  file-version:
+    description: Version of the new files. Defaults to version.
+    required: false
+  file-description:
+    description: Description of the new files (at most 140 characters).
+    required: false
+  package-type:
+    description: Package type of the new files, by name or tag id (appimage, debian, opensuse, redhat, arch, flatpak, snap, source).
+    required: false
+  architecture:
+    description: Architecture(s) of the new files, by name or tag id, comma separated (x86_64, arm64).
+    required: false
+  release-channel:
+    description: Release channel of the new files, by name or tag id (stable, beta, git).
+    required: false
+  devices:
+    description: Device(s) of the new files, by name or tag id, comma separated (desktop).
+    required: false
+  ocs-compatible:
+    description: Sets "OCS compatible" on the new files (whether apps such as Get New Stuff offer them). Empty leaves the site's default.
+    required: false
+  archive-previous:
+    description: "Which files that were on the product before this run to archive: none, all, same-name (same file name as a new file) or matching (archive-pattern)."
+    required: false
+    default: none
+  archive-pattern:
+    description: Regular expression for file names, used with archive-previous matching.
+    required: false
+  archive-method:
+    description: "How to archive: delete (the edit page's delete; the site keeps the file archived with its download count) or ocs-incompatible (stays on the page, apps stop offering it)."
+    required: false
+    default: delete
+  changelog:
+    description: Text of a changelog entry. An entry with the same title is updated instead of added.
+    required: false
+  changelog-file:
+    description: File with the changelog text, instead of changelog.
+    required: false
+  changelog-title:
+    description: Title of the changelog entry. Defaults to version.
+    required: false
+  dry-run:
+    description: Signs in and reads the product, but changes nothing; prints what it would do. Without credentials it only checks the inputs.
+    required: false
+    default: "false"
+  base-url:
+    description: The site to talk to. All opendesktop stores share www.opendesktop.org.
+    required: false
+    default: https://www.opendesktop.org
+  user-agent:
+    description: User-Agent to send. It must name the tool; the site challenges browser agents and blocks curl's.
+    required: false
+
+outputs:
+  product-url:
+    description: URL of the product.
+  file-ids:
+    description: JSON array of the ids of the files added.
+  archived-file-ids:
+    description: JSON array of the ids of the files archived.
+  previous-version:
+    description: The product's Version field before this run.
+
+runs:
+  using: node24
+  main: src/main.js

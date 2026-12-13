@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22, 24]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+
+  # Runs the action itself, offline: a dry run without credentials only checks
+  # the inputs and never contacts the site.
+  self-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: mkdir -p dist && echo test > dist/demo-1.0.0-x86_64.AppImage
+      - id: publish
+        uses: ./
+        with:
+          product-id: https://www.appimagehub.com/p/1/
+          dry-run: true
+          version: 1.0.0
+          files: dist/*.AppImage
+          package-type: appimage
+          architecture: x86_64
+          release-channel: stable
+          archive-previous: matching
+          archive-pattern: '\.AppImage$'
+          changelog: Test
+      - run: test "${{ steps.publish.outputs.product-url }}" = "https://www.opendesktop.org/p/1/"
+
+  actionlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: raven-actions/actionlint@v2
