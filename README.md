@@ -12,6 +12,9 @@ From your release workflow it can:
 - add or update a changelog entry
 - set the product's Version field
 
+> **Early (v0).** Tested offline against a fake site; the first real runs are happening now.
+> Pin `@v0` and try `dry-run: true` first.
+>
 > **Unofficial.** opendesktop has no publishing API yet: the OCS API is read only
 > ([KDE Discuss: "CI publishing to the KDE Store"](https://discuss.kde.org/t/50377)).
 > This action signs in with your account, like the web form does, and calls the same endpoints
@@ -26,7 +29,7 @@ From your release workflow it can:
 2. Add a step to your release workflow:
 
 ```yaml
-- uses: LabyStudio/opendesktop-publish@v1
+- uses: LabyStudio/opendesktop-publish@v0
   with:
     product-id: 1234567            # or the product URL
     username: ${{ secrets.OPENDESKTOP_USERNAME }}
@@ -54,13 +57,13 @@ jobs:
   kde-store:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
       - name: Package
         run: |
           VERSION=$(jq -r .KPlugin.Version package/metadata.json)
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           (cd package && zip -r "../my-widget-$VERSION.plasmoid" .)
-      - uses: LabyStudio/opendesktop-publish@v1
+      - uses: LabyStudio/opendesktop-publish@v0
         with:
           product-id: https://store.kde.org/p/1234567/
           username: ${{ secrets.OPENDESKTOP_USERNAME }}
@@ -77,7 +80,7 @@ jobs:
 ### Pling: Arch Linux package of an app
 
 ```yaml
-      - uses: LabyStudio/opendesktop-publish@v1
+      - uses: LabyStudio/opendesktop-publish@v0
         with:
           product-id: https://www.pling.com/p/1234568/
           username: ${{ secrets.OPENDESKTOP_USERNAME }}
@@ -96,7 +99,7 @@ jobs:
 ### AppImageHub: AppImage
 
 ```yaml
-      - uses: LabyStudio/opendesktop-publish@v1
+      - uses: LabyStudio/opendesktop-publish@v0
         with:
           product-id: https://www.appimagehub.com/p/1234569/
           username: ${{ secrets.OPENDESKTOP_USERNAME }}
@@ -119,7 +122,7 @@ Uploading the AppImage itself (rather than linking to GitHub) is what AppImageUp
 ### Only a link to GitHub Releases, and the version
 
 ```yaml
-      - uses: LabyStudio/opendesktop-publish@v1
+      - uses: LabyStudio/opendesktop-publish@v0
         with:
           product-id: 1234567
           username: ${{ secrets.OPENDESKTOP_USERNAME }}
