@@ -243,7 +243,7 @@ export async function publish(cfg, { fetchImpl, githubFetch, log = console.log, 
     keepIds: new Set([...kept, ...result.files.map((f) => f.id)]),
   });
   for (const f of toArchive) {
-    log(`archiving ${f.name} (${f.id})`);
+    log(`${cfg.dryRun ? 'would archive' : 'archiving'} ${f.name} (${f.id})`);
     await od.archiveFile(f.id, cfg.archiveMethod);
     result.archived.push({ id: String(f.id), name: f.name });
   }
