@@ -12,6 +12,11 @@ Publish your GitHub releases to the **[KDE Store](https://store.kde.org)**, **[P
 - Archives the files the new version replaces
 - Safe to rerun, with a dry-run mode
 
+> [!IMPORTANT]
+> This is an unofficial tool, not affiliated with opendesktop.org, KDE or Pling. The stores have
+> no write API yet, so it uses the same web pages as the product editor; see
+> [How it works](#how-it-works).
+
 ## Quick start
 
 Add the account that owns the product as the repository secrets `OPENDESKTOP_USERNAME` and
@@ -185,12 +190,17 @@ couldn't find.
 
 </details>
 
-## Security
+## Security and privacy
 
 - The store has no access tokens, so the action needs the account password. Keep it in secrets.
-  It is masked in the log and sent only to the sign-in form.
+  It is masked in the log and sent only to the opendesktop.org sign-in form.
+- The action collects nothing. It runs in your workflow and talks only to opendesktop.org and,
+  for `release`, the GitHub API. No data goes to the author or anyone else.
 - Run the action only on trusted events (releases, tags, pushes, `workflow_dispatch`), never on
   `pull_request_target`.
+- A run makes a handful of requests per file, once per release. Don't run it on a schedule.
+
+Questions and problems: [GitHub Issues](https://github.com/LabyStudio/opendesktop-publish/issues).
 
 ## Development
 
