@@ -188,6 +188,8 @@ with commas: `architecture=x86_64,arm64`. `name=` sets the file name shown on th
 
 Tag names are checked against the product's category before anything is uploaded. A name the
 category doesn't offer fails the run, and the error lists what the category does offer.
+Some categories have no file tags at all, for example Plasma widgets on the KDE Store; there
+the tag options are skipped with a warning.
 
 ## Outputs
 

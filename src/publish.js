@@ -74,9 +74,10 @@ function isSameLink(file, url) {
  * @param {object} [o]
  * @param {typeof fetch} [o.fetchImpl]
  * @param {(msg: string) => void} [o.log]
+ * @param {(msg: string) => void} [o.warn]
  * @param {string} [o.cwd]
  */
-export async function publish(cfg, { fetchImpl, log = console.log, cwd = process.cwd() } = {}) {
+export async function publish(cfg, { fetchImpl, log = console.log, warn = (m) => log(`warning: ${m}`), cwd = process.cwd() } = {}) {
   const result = {
     productUrl: `${cfg.baseUrl}/p/${cfg.productId}/`,
     title: null, dryRun: cfg.dryRun, offline: false,
@@ -114,7 +115,12 @@ export async function publish(cfg, { fetchImpl, log = console.log, cwd = process
   const items = [...files.map((f) => ({ kind: 'file', ...f })), ...cfg.linkEntries.map((l) => ({ kind: 'link', ...l }))];
   if (items.some((i) => Object.keys(i.tags).length)) {
     const groups = normalizeGroups(await od.tagGroups());
-    for (const i of items) i.tagPlan = resolveTags(i.tags, groups);
+    if (groups.length === 0) {
+      // Some categories (for example KDE Store's Plasma widgets) have no file tags.
+      warn('this product\'s category has no file tags (package type, architecture, ...): the tag options are ignored');
+    } else {
+      for (const i of items) i.tagPlan = resolveTags(i.tags, groups);
+    }
   }
 
   const kept = new Set();

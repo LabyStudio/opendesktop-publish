@@ -265,3 +265,13 @@ test('nameWithoutVersion', () => {
   assert.notEqual(nameWithoutVersion('app-2.5.5-linux-amd64.deb'), nameWithoutVersion('app-2.5.5-linux-arm64.deb'));
   assert.equal(nameWithoutVersion('plumb-v1.0.0.tar.gz'), nameWithoutVersion('plumb-v1.0.1.tar.gz'));
 });
+
+test('a category without file tags: tags are skipped with a warning', async () => {
+  const site = createSite({ noTagGroups: true });
+  const warnings = [];
+  const cfg = readConfig((n) => ({ ...base, files: '*.AppImage package-type=appimage' })[n] ?? '');
+  const r = await publish(cfg, { fetchImpl: site.fetchImpl, log: () => {}, warn: (m) => warnings.push(m), cwd: dir });
+  assert.equal(r.files.length, 1);
+  assert.equal(site.requests.filter((q) => q.path.endsWith('/updatefiletag/')).length, 0);
+  assert.match(warnings[0], /has no file tags/);
+});

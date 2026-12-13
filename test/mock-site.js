@@ -168,6 +168,7 @@ export function createSite(opts = {}) {
         return json({ status: 'ok' });
       }
       case 'gettaggroupsforcatajax':
+        if (state.noTagGroups) return json({ status: 'ok', ResultSize: 0, tag_groups: [] });
         return json({
           status: 'ok', ResultSize: 4,
           tag_groups: [

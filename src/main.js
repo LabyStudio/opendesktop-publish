@@ -34,7 +34,7 @@ async function main() {
     throw e;
   }
   try {
-    const r = await publish(cfg);
+    const r = await publish(cfg, { warn: (m) => console.log(`::warning title=opendesktop-publish::${esc(m)}`) });
     setOutput('product-url', r.productUrl);
     setOutput('file-ids', JSON.stringify(r.files.map((f) => f.id)));
     setOutput('files', JSON.stringify(r.files.map(({ id, name, action }) => ({ id, name, action }))));
