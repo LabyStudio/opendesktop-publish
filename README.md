@@ -12,7 +12,8 @@ From your release workflow it can:
 - add or update a changelog entry
 - set the product's Version field
 
-> **Early (v0).** Tested offline against a fake site; the first real runs are happening now.
+> **Early (v0).** Sign-in and reading a product are verified on the live site; uploads, tags and
+> archiving are so far tested only against a fake site.
 > Pin `@v0` and try `dry-run: true` first.
 >
 > **Unofficial.** opendesktop has no publishing API yet: the OCS API is read only

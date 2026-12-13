@@ -104,12 +104,12 @@ export async function publish(cfg, { fetchImpl, log = console.log, cwd = process
 
   if (cfg.changelogText) {
     const how = await od.saveChangelog(cfg.changelogTitle, cfg.changelogText);
-    log(`changelog "${cfg.changelogTitle}" ${how}`);
+    log(`changelog "${cfg.changelogTitle}" ${cfg.dryRun ? `would be ${how}` : how}`);
   }
 
   if (cfg.version) {
     const r = await od.setProductVersion(cfg.version);
-    log(r.changed ? `product version ${r.previous || '(none)'} -> ${cfg.version}` : `product version already ${cfg.version}`);
+    log(r.changed ? `product version ${r.previous || '(none)'} -> ${cfg.version}${cfg.dryRun ? ' (dry run: not saved)' : ''}` : `product version already ${cfg.version}`);
   }
 
   result.planned = od.planned;
