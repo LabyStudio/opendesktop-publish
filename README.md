@@ -7,7 +7,8 @@
 Publish your releases to the **[KDE Store](https://store.kde.org)**, **[Pling](https://www.pling.com)**,
 **[AppImageHub](https://www.appimagehub.com)** and the other opendesktop.org stores, straight from GitHub Actions.
 
-- **Files:** uploads release files or adds download links. Each line of `files` can carry its own package type and architecture.
+- **One line per project:** `release: auto` publishes your GitHub release: its Linux assets, its tag as the version and its notes as the changelog.
+- **Files:** uploads release files or adds download links. Package type and architecture are detected from the file names, or set per line.
 - **Tags:** sets each file's version, description, package type, architecture, release channel and devices.
 - **Archiving:** archives the files the new release replaces.
 - **Changelog:** adds a changelog entry, for example from your GitHub release notes.
@@ -19,30 +20,65 @@ Publish your releases to the **[KDE Store](https://store.kde.org)**, **[Pling](h
 1. Add the opendesktop.org account that owns the product as two repository secrets
    (**Settings → Secrets and variables → Actions**):
    `OPENDESKTOP_USERNAME` (e-mail or username) and `OPENDESKTOP_PASSWORD`.
-2. Add a step to your release workflow:
+2. Add a workflow that runs when you publish a release:
 
 ```yaml
-- uses: LabyStudio/opendesktop-publish@v1
-  with:
-    product-id: https://www.appimagehub.com/p/1234567/
-    username: ${{ secrets.OPENDESKTOP_USERNAME }}
-    password: ${{ secrets.OPENDESKTOP_PASSWORD }}
-    version: ${{ github.ref_name }}
-    files: dist/*.AppImage
-    package-type: appimage
-    architecture: x86_64
-    archive-previous: replaced
+name: Store
+on:
+  release:
+    types: [published]
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: LabyStudio/opendesktop-publish@v1
+        with:
+          product-id: https://www.appimagehub.com/p/1234567/
+          username: ${{ secrets.OPENDESKTOP_USERNAME }}
+          password: ${{ secrets.OPENDESKTOP_PASSWORD }}
+          release: auto
+          archive-previous: replaced
 ```
 
-Run it with `dry-run: true` to see what it would change on your product without changing anything.
+That is all. For a release `v2.5.6` with these assets:
+
+| Asset | On the store |
+|---|---|
+| `app-2.5.6-linux-x86_64.AppImage` | uploaded; AppImage, x86_64, version 2.5.6 |
+| `app-2.5.6-linux-amd64.deb` | uploaded; Debian, x86_64, version 2.5.6 |
+| `app-2.5.6-linux-x86_64.flatpak` | uploaded; Flatpak, x86_64, version 2.5.6 |
+| `app-2.5.6.tar.gz` | uploaded; Source code |
+| `app-2.5.6-mac.dmg`, `*.exe`, `*.blockmap`, `latest-*.yml`, checksums | left out |
+
+The product's version becomes `2.5.6`, the release notes become the changelog entry "2.5.6",
+and `archive-previous: replaced` archives the 2.5.5 files. The repository's own token reads the
+release, so private repositories work too.
+
+`release: auto` takes the release that triggered the workflow. On a tag push it takes that tag's
+release, and otherwise the latest release; you can also name a tag. Run it with `dry-run: true`
+to see what it would change without changing anything.
 
 ## Examples
 
-### Many release files: AppImage, .deb and Flatpak
+### Choosing release assets and their tags
 
-One step publishes all of them. Each line has its own tags, and options given outside `files`
-(here the release channel) apply to every line. `!` lines leave files out, and
-`archive-previous: replaced` archives the previous version of each file.
+`release-assets` picks assets by name and sets options per line; anything detected from the
+name fills in what a line leaves out. `!` lines leave assets out.
+
+```yaml
+    release: auto
+    release-channel: stable
+    release-assets: |
+      *.AppImage  description="Runs on any distribution"
+      *.deb       description="Debian and Ubuntu"
+      !*arm64*
+```
+
+### Files built in the workflow
+
+`files` uploads files from the runner instead, for example right after the build. Each line has
+its own tags, and options given outside `files` (here the release channel) apply to every line.
 
 ```yaml
 - uses: LabyStudio/opendesktop-publish@v1
@@ -112,25 +148,6 @@ jobs:
     archive-previous: replaced
 ```
 
-### Version and changelog from the GitHub release
-
-When the product's download is a link to `releases/latest`, which is always current, only the
-version and the changelog need updating:
-
-```yaml
-- name: Read the release notes
-  env:
-    GH_TOKEN: ${{ github.token }}
-  run: gh release view "$GITHUB_REF_NAME" --json body -q .body > release-notes.md
-- uses: LabyStudio/opendesktop-publish@v1
-  with:
-    product-id: https://store.kde.org/p/1234567/
-    username: ${{ secrets.OPENDESKTOP_USERNAME }}
-    password: ${{ secrets.OPENDESKTOP_PASSWORD }}
-    version: ${{ github.ref_name }}
-    changelog-file: release-notes.md
-```
-
 ### Download links instead of uploads
 
 ```yaml
@@ -150,7 +167,12 @@ Uploading AppImages to the store instead of linking them is what AppImageUpdate'
 | `product-id` | **required** | The product id (`/p/<id>/`) or the product URL on any of the stores. |
 | `username` | | E-mail or username of the account that owns the product. Pass it from a secret. |
 | `password` | | Its password. Pass it from a secret. |
-| `version` | | Sets the product's Version field. A leading `v` is dropped, so `github.ref_name` works. |
+| `release` | | Publish a GitHub release: `auto` (the release or tag that triggered the run, else the latest), `latest`, or a tag. Its Linux assets are uploaded, its tag becomes the version and its notes the changelog. |
+| `release-assets` | every Linux download | Which assets of `release` to publish: one glob per line with optional line options; `!` lines exclude. By default every AppImage, .deb, .rpm, Flatpak, Snap, Arch package, .plasmoid and archive; macOS and Windows builds, checksums, signatures and update metadata are left out. |
+| `release-notes` | `true` | Use the release notes as the changelog entry when `changelog` isn't set. |
+| `repository` | this repository | Repository of `release` (`owner/name`). |
+| `github-token` | `github.token` | Token that reads the release and downloads its assets. |
+| `version` | the release's tag | Sets the product's Version field. A leading `v` is dropped, so `github.ref_name` works. |
 | `files` | | Files to upload: one path or glob (`*`, `**`, `?`, `[…]`) per line, followed by optional [line options](#line-options). Lines starting with `!` exclude files. A line that matches nothing fails the run before anything is sent. |
 | `urls` | | Download links to add, one per line, followed by optional line options. |
 | `link-name` | last part of the URL | Name of the link when `urls` has a single line (same as `name=`). |
@@ -175,7 +197,7 @@ Uploading AppImages to the store instead of linking them is what AppImageUpdate'
 
 ### Line options
 
-A line of `files` or `urls` can override the inputs above for its own files:
+A line of `release-assets`, `files` or `urls` can override the inputs above for its own files:
 
 ```
 <path, glob or URL>  [version=…] [description=…] [name=…] [ocs-compatible=true|false]
@@ -188,8 +210,12 @@ with commas: `architecture=x86_64,arm64`. `name=` sets the file name shown on th
 
 Tag names are checked against the product's category before anything is uploaded. A name the
 category doesn't offer fails the run, and the error lists what the category does offer.
-Some categories have no file tags at all, for example Plasma widgets on the KDE Store; there
-the tag options are skipped with a warning.
+Tags detected from release asset names are set only when the category offers them. Some
+categories have no file tags at all, for example Plasma widgets on the KDE Store; there tags
+are skipped.
+
+The store rewrites some characters in file names (`x86_64` becomes `x86-64`); names are compared
+without that difference, for reruns and for `replaced`.
 
 ## Outputs
 
@@ -203,12 +229,13 @@ the tag options are skipped with a warning.
 
 ## What a run does
 
-1. Signs in and opens the product's edit page. If the product isn't the account's, the run fails here.
-2. Lists the product's files and checks the tags.
-3. Uploads the files and adds the links, then sets their version, description and tags.
-4. Archives the previous files. This happens after the upload, so the product always has a download.
-5. Saves the changelog entry.
-6. Sets the product version, then reads the edit page back to confirm that only the version changed.
+1. With `release`, reads the GitHub release and picks its assets (they are downloaded only when uploaded).
+2. Signs in and opens the product's edit page. If the product isn't the account's, the run fails here.
+3. Lists the product's files and checks the tags.
+4. Uploads the files and adds the links, then sets their version, description and tags.
+5. Archives the previous files. This happens after the upload, so the product always has a download.
+6. Saves the changelog entry.
+7. Sets the product version, then reads the edit page back to confirm that only the version changed.
 
 Every step logs what it does. A failed step stops the run, and running it again is safe:
 files already uploaded are kept, the changelog entry is updated rather than duplicated, and a

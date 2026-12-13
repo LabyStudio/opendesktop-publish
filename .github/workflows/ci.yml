@@ -46,6 +46,13 @@ jobs:
           archive-previous: replaced
           changelog: Test
       - run: test "${{ steps.publish.outputs.product-url }}" = "https://www.opendesktop.org/p/1/"
+      - name: Release mode, against a real public release
+        uses: ./
+        with:
+          product-id: 1
+          dry-run: true
+          release: v1.0.1
+          repository: LabyStudio/plumb
 
   actionlint:
     runs-on: ubuntu-latest

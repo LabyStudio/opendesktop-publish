@@ -64,10 +64,11 @@ export function readConfig(input) {
     tags,
   };
 
-  let files, urls;
+  let files, urls, releaseAssets;
   try {
     files = parseEntries(get('files'), 'files');
     urls = parseEntries(get('urls'), 'urls');
+    releaseAssets = parseEntries(get('release-assets'), 'files');
   } catch (e) {
     if (e instanceof EntryError) throw new ConfigError(e.message);
     throw e;
@@ -80,7 +81,12 @@ export function readConfig(input) {
   }
   const fileEntries = files.entries.map((e) => ({ pattern: e.target, ...mergeOptions(defaults, e.options) }));
   const linkEntries = urls.entries.map((e) => ({ url: e.target, ...mergeOptions(defaults, e.options) }));
-  const hasNewFiles = fileEntries.length > 0 || linkEntries.length > 0;
+  const release = get('release').trim() || null;
+  if (!release && (releaseAssets.entries.length || releaseAssets.excludes.length)) throw new ConfigError('release-assets needs release');
+  const releaseNotes = parseBool(get('release-notes'), 'release-notes', true);
+  const repository = get('repository').trim() || process.env.GITHUB_REPOSITORY || null;
+  if (release && !repository) throw new ConfigError('release needs repository (owner/name); GITHUB_REPOSITORY is not set');
+  const hasNewFiles = fileEntries.length > 0 || linkEntries.length > 0 || !!release;
 
   const archivePrevious = (get('archive-previous').trim() || 'none').toLowerCase();
   if (archivePrevious === 'true') throw new ConfigError(`archive-previous takes ${ARCHIVE_MODES.join(', ')} (not true)`);
@@ -107,13 +113,13 @@ export function readConfig(input) {
   }
   changelogText = changelogText.trim() || null;
   const changelogTitle = get('changelog-title').trim() || version;
-  if (changelogText && !changelogTitle) throw new ConfigError('changelog needs changelog-title or version');
+  if (changelogText && !changelogTitle && !release) throw new ConfigError('changelog needs changelog-title or version');
 
   if (!hasNewFiles && (Object.keys(tags).length || fileDescription || get('file-version').trim() || ocsRaw)) {
     throw new ConfigError('file-version, file-description, ocs-compatible and the tag inputs apply to new files: set files or urls');
   }
   if (!hasNewFiles && !version && !changelogText && archivePrevious === 'none') {
-    throw new ConfigError('nothing to do: set version, files, urls, changelog or archive-previous');
+    throw new ConfigError('nothing to do: set release, files, urls, version, changelog or archive-previous');
   }
 
   const userAgent = get('user-agent').trim() || DEFAULT_USER_AGENT;
@@ -123,10 +129,11 @@ export function readConfig(input) {
 
   return {
     productId, username, password, dryRun, baseUrl, userAgent, version,
-    fileEntries, linkEntries, excludes: files.excludes,
+    fileEntries, linkEntries, excludes: files.excludes, defaults,
+    release, releaseAssets, releaseNotes, repository, githubToken: get('github-token').trim() || process.env.GITHUB_TOKEN || null,
     skipExisting: parseBool(get('skip-existing'), 'skip-existing', true),
     archivePrevious, archivePattern, archiveMethod,
-    changelogTitle: changelogText ? changelogTitle : null, changelogText,
+    changelogTitle: changelogText ? changelogTitle : (get('changelog-title').trim() || null), changelogText,
     summary: parseBool(get('summary'), 'summary', true),
   };
 }
