@@ -103,7 +103,7 @@ test('publishes a whole GitHub release in one step', async () => {
   assert.equal(site.state.version, '2.5.6');
   assert.equal(site.state.updates.at(-1).raw_title, '2.5.6');
   assert.equal(site.state.updates.at(-1).text, '## What changed\n- Faster brushes');
-  const uploaded = site.requests.filter((q) => q.url === FILE_SERVER).map((q) => q.body.entries.find(([k]) => k === 'file')[1]);
+  const uploaded = site.requests.filter((q) => q.url.startsWith(FILE_SERVER)).map((q) => q.body.entries.find(([k]) => k === 'file')[1]);
   assert.deepEqual(uploaded.map((f) => f.text), ['bytes of paintdotjs-2.5.6-linux-amd64.deb', 'bytes of paintdotjs-2.5.6-linux-x86_64.AppImage', 'bytes of paintdotjs-2.5.6-linux-x86_64.flatpak']);
   const download = gh.calls.find((c) => c.url.endsWith('/assets/2'));
   assert.equal(download.headers.Authorization, 'Bearer gh-token');

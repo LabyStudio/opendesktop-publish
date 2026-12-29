@@ -7,8 +7,9 @@
 // only and the file server API needs a server-side secret. So this client
 // signs in like the web form does and calls the same AJAX endpoints as the
 // product edit page. Every endpoint it uses is read from the edit page
-// itself (data-*-uri attributes, the fileUri/client_id script variables),
-// so small changes on the site are picked up and big ones fail loudly.
+// itself (data-*-uri attributes), so small changes on the site are picked up
+// and big ones fail loudly. The file server's address and ids come with an
+// upload ticket: a short-lived signed URL the store issues for each file.
 
 import { findForm, formEntries, dataAttribute } from './html.js';
 
@@ -21,18 +22,6 @@ const AJAX = { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json, 
 /** Flattens the file server's file object into form fields for addpploadfile. */
 export function fileFields(file) {
   return Object.entries(file).map(([k, v]) => [k, v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v)]);
-}
-
-/** Reads a `var name = "value"` string from the page's scripts. */
-export function scriptVar(html, name) {
-  const m = html.match(new RegExp(`\\bvar\\s+${name}\\s*=\\s*["']([^"']+)["']`));
-  return m ? m[1].trim() : null;
-}
-
-/** Reads `form.append('key', 'value')` from the page's upload script. */
-export function formAppendLiteral(html, key) {
-  const m = html.match(new RegExp(`\\.append\\(\\s*["']${key}["']\\s*,\\s*["']([^"']+)["']\\s*\\)`));
-  return m ? m[1].trim() : null;
 }
 
 export function looksLikeLoginPage(html, url) {
@@ -58,9 +47,7 @@ export function parseEditPage(html, { baseUrl, productId, url }) {
     updateFileUri: abs(dataAttribute(html, 'data-updatepploadfile-uri')),
     deleteFileUri: abs(dataAttribute(html, 'data-deletepploadfile-uri')),
     updateFileTagUri: abs(dataAttribute(html, 'data-updatefiletag-uri')),
-    fileServerUri: scriptVar(html, 'fileUri'),
-    clientId: scriptVar(html, 'client_id'),
-    ownerId: formAppendLiteral(html, 'owner_id'),
+    uploadTicketUri: abs(dataAttribute(html, 'data-uploadticket-uri')),
   };
   return ctx;
 }
@@ -150,20 +137,37 @@ export class OpenDesktop {
     return (data.files ?? []).filter((f) => all || String(f.active ?? '1') === '1');
   }
 
+  /**
+   * Asks the store for an upload ticket: a short-lived signed file server URL
+   * plus the ids to send with the file. The URL is a credential, don't log it.
+   */
+  async uploadTicket(name) {
+    this.requireCtx('uploadTicketUri');
+    // file_id is only set when a file is replaced; new files send it empty.
+    const res = await this.write(`request an upload ticket for ${name}`, { url: this.ctx.uploadTicketUri, headers: { ...AJAX, Referer: this.ctx.editUrl }, body: { type: 'form', fields: [['file_id', '']] } },
+      { fake: { url: 'https://file-server.invalid/api/files/upload', client_id: 'dry-run', owner_id: 'dry-run', collection_id: this.ctx.collectionId, method: 'post' } });
+    const ticket = res.fake ?? res.json();
+    const missing = ['url', 'client_id', 'owner_id', 'method'].filter((k) => !ticket?.[k]);
+    if (missing.length) throw new PublishError(`the upload ticket for ${name} has no ${missing.join(', ')}: the site changed?`);
+    if (!/^https:\/\//i.test(ticket.url)) throw new PublishError(`the upload ticket for ${name} has no https URL`);
+    return ticket;
+  }
+
   /** Uploads a file to the file server and registers it with the product. Returns the file object. */
   async uploadFile(path, filename) {
-    this.requireCtx('fileServerUri', 'clientId', 'ownerId', 'addFileUri');
+    this.requireCtx('uploadTicketUri', 'addFileUri');
     const name = filename || path.split('/').pop();
+    const ticket = await this.uploadTicket(name);
     const fields = [
-      ['client_id', this.ctx.clientId],
-      ['owner_id', this.ctx.ownerId],
+      ['client_id', ticket.client_id],
       ['format', 'json'],
-      ...(this.ctx.collectionId ? [['collection_id', this.ctx.collectionId]] : []),
-      ['method', 'post'],
+      ['owner_id', ticket.owner_id],
+      ...(ticket.collection_id ? [['collection_id', ticket.collection_id]] : []),
+      ['method', ticket.method],
       ['file', { path, filename: name }],
     ];
     const fakeId = `dry-run-${++this.fakeIds}`;
-    const up = await this.write(`upload ${name}`, { url: this.ctx.fileServerUri, body: { type: 'multipart', fields }, timeoutMs: 30 * 60_000 },
+    const up = await this.write(`upload ${name}`, { url: ticket.url, body: { type: 'multipart', fields }, timeoutMs: 30 * 60_000 },
       { fake: { status: 'success', file: { id: fakeId, name, collection_id: this.ctx.collectionId || 'dry-run' } } });
     const upData = up.fake ?? up.json();
     if (upData.status !== 'success' || !upData.file) throw new PublishError(`uploading ${name} failed: status "${upData.status ?? '?'}"`);

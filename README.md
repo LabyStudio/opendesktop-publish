@@ -181,7 +181,7 @@ couldn't find.
 | Sign in | `GET` / `POST /login/` |
 | Read the product | `GET /p/<id>/edit` |
 | List files | `GET /p/<id>/getfilesajax` |
-| Upload | file server upload, then `POST /p/<id>/addpploadfile/` |
+| Upload | `POST /p/<id>/uploadticket/`, file server upload, then `POST /p/<id>/addpploadfile/` |
 | Add a link | `POST /file/link/` |
 | File details | `POST /p/<id>/updatepploadfile/` |
 | File tags | `GET /p/<id>/gettaggroupsforcatajax`, `POST /p/<id>/updatefiletag/` |

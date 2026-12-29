@@ -38,14 +38,13 @@ ${description}</textarea>
     data-updatepploadfile-uri="/p/@@project_id@@/updatepploadfile/"
     data-deletepploadfile-uri="/p/@@project_id@@/deletepploadfile/"
     data-deletepploadfiles-uri="/p/@@project_id@@/deletepploadfiles/"
+    data-uploadticket-uri="/p/@@project_id@@/uploadticket/"
     data-updatefiletag-uri="/p/@@project_id@@/updatefiletag/"
     data-ppload-api-uri="https://files06.example.test/api/"></div>
   <button type="button">Save</button>
 </form>
 <script>
-  var fileUri = '${FILE_SERVER}';
-  var client_id = 'public-client';
-  function up(file){ var form = new FormData(); form.append('owner_id', '827549'); form.append('file', file); }
+  function up(ticket, file){ const form = new FormData(); form.append('owner_id', ticket.owner_id); form.append('file', file); }
   // <form id="fake-in-script"><input name="version" value="nope"></form>
 </script>
 </body></html>`;
@@ -89,6 +88,9 @@ export function createSite(opts = {}) {
     updates: [{ project_update_id: '77', raw_title: '1.0.0', text: 'old' }],
     nextId: 100,
     loggedIn: false,
+    nextTicket: 1,
+    tickets: new Set(),
+    ticket: {},
     saveChangesOtherField: false,
     rejectProductSave: false,
     ...opts,
@@ -109,6 +111,8 @@ export function createSite(opts = {}) {
 
     if (u.origin === new URL(FILE_SERVER).origin) {
       if (field('client_id') !== 'public-client' || field('owner_id') !== '827549') return json({ status: 'error' }, 400);
+      // Every upload needs a fresh ticket; its signature works once.
+      if (!state.tickets.delete(u.searchParams.get('signature'))) return json({ status: 'error' }, 403);
       const f = field('file');
       return json({ status: 'success', file: { id: String(state.nextId++), name: f.filename, size: String(f.size), collection_id: field('collection_id') ?? '9001', owner_id: '827549', tags: null } });
     }
@@ -147,6 +151,11 @@ export function createSite(opts = {}) {
       case 'getfilesajax': {
         const files = req.query.status === 'active' ? state.files.filter((f) => f.active === '1') : state.files;
         return json({ status: 'success', ResultSize: files.length, files });
+      }
+      case 'uploadticket': {
+        const signature = `sig-${state.nextTicket++}`;
+        state.tickets.add(signature);
+        return json({ url: `${FILE_SERVER}?signature=${signature}`, client_id: 'public-client', owner_id: '827549', collection_id: '9001', method: 'post', ...state.ticket });
       }
       case 'addpploadfile': {
         const id = field('id');

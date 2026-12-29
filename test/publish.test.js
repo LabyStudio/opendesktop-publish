@@ -41,6 +41,7 @@ test('full release: upload, tag, archive, changelog, version', async () => {
 
   const writes = site.writes().map((w) => `${w.method} ${w.path}`);
   assert.deepEqual(writes, [
+    'POST /p/4242/uploadticket/',
     'POST /api/files/upload',
     'POST /p/4242/addpploadfile/',
     'POST /p/4242/updatepploadfile/',
@@ -54,7 +55,7 @@ test('full release: upload, tag, archive, changelog, version', async () => {
     'POST /p/4242/edit',
   ]);
 
-  const [upload] = site.requests.filter((q) => q.url === FILE_SERVER);
+  const [upload] = site.requests.filter((q) => q.url.startsWith(FILE_SERVER));
   assert.equal(upload.body.type, 'multipart');
   const up = fieldsOf(upload);
   assert.equal(up.client_id, 'public-client');
@@ -152,11 +153,11 @@ test('existing changelog entry is updated, not duplicated', async () => {
 test('dry run signs in and reads, but sends no change', async () => {
   const { r, site, logs } = await run({ ...base, 'dry-run': 'true', version: '1.1.0', files: '*.AppImage', 'package-type': 'appimage', 'archive-previous': 'all', changelog: 'x' });
   assert.equal(site.writes().length, 0);
-  assert.deepEqual(r.planned.map((p) => p.step.split(' ')[0]), ['upload', 'register', 'update', 'tag', 'archive', 'archive', 'archive', 'add', 'set']);
+  assert.deepEqual(r.planned.map((p) => p.step.split(' ')[0]), ['request', 'upload', 'register', 'update', 'tag', 'archive', 'archive', 'archive', 'add', 'set']);
   assert.match(summaryMarkdown(r), /^### Dry run: \[Demo "App"\]/);
   assert.ok(logs.some((l) => l.startsWith('dry run done')));
   assert.equal(site.state.version, '1.0.0');
-  assert.equal(r.planned[0].fields.find(([k]) => k === 'file')[1], `@${join(dir, 'demo-1.1.AppImage')}`);
+  assert.equal(r.planned[1].fields.find(([k]) => k === 'file')[1], `@${join(dir, 'demo-1.1.AppImage')}`);
 });
 
 test('dry run without credentials sends nothing at all', async () => {
@@ -231,9 +232,9 @@ test('a rerun does not upload again what is already there', async () => {
   const site = createSite();
   const inputs = { ...base, version: '1.1.0', files: '*.AppImage', urls: 'https://example.org/dl/latest', 'archive-previous': 'replaced', 'package-type': 'appimage' };
   const first = await run(inputs, site);
-  const uploadsAfterFirst = site.requests.filter((q) => q.url === FILE_SERVER).length;
+  const uploadsAfterFirst = site.requests.filter((q) => q.url.startsWith(FILE_SERVER)).length;
   const second = await run(inputs, site);
-  assert.equal(site.requests.filter((q) => q.url === FILE_SERVER).length, uploadsAfterFirst);
+  assert.equal(site.requests.filter((q) => q.url.startsWith(FILE_SERVER)).length, uploadsAfterFirst);
   assert.equal(site.requests.filter((q) => q.path === '/file/link/').length, 1);
   assert.deepEqual(second.r.files.map((f) => f.action), ['kept', 'kept']);
   assert.deepEqual(second.r.files.map((f) => f.id), first.r.files.map((f) => f.id));
@@ -274,4 +275,21 @@ test('a category without file tags: tags are skipped with a warning', async () =
   assert.equal(r.files.length, 1);
   assert.equal(site.requests.filter((q) => q.path.endsWith('/updatefiletag/')).length, 0);
   assert.match(warnings[0], /has no file tags/);
+});
+
+test('every file is uploaded with its own ticket, which is not logged', async () => {
+  const { r, site, logs } = await run({ ...base, files: 'demo-1.1.*' });
+  assert.equal(r.files.length, 2);
+  const uploads = site.requests.filter((q) => q.url.startsWith(FILE_SERVER));
+  assert.deepEqual(uploads.map((q) => q.query.signature), ['sig-1', 'sig-2']);
+  assert.ok(!logs.join('\n').includes('sig-'));
+});
+
+test('an incomplete upload ticket stops before anything is uploaded or archived', async () => {
+  for (const [ticket, message] of [[{ url: undefined, owner_id: undefined }, /has no url, owner_id/], [{ url: 'http://files.example.test/' }, /no https URL/]]) {
+    const site = createSite({ ticket });
+    await assert.rejects(run({ ...base, files: '*.AppImage', 'archive-previous': 'all' }, site), message);
+    assert.deepEqual(site.writes().map((w) => w.path), ['/p/4242/uploadticket/']);
+    assert.ok(site.state.files.every((f) => f.active === '1'));
+  }
 });
